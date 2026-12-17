@@ -1,0 +1,42 @@
+
+name: Build HyperX Audio Studio
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Find and extract ZIP
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem -Path . -Filter "*.zip" | Select-Object -First 1
+          if (-not $zip) {
+            throw "Source ZIP file not found"
+          }
+          Expand-Archive -Path $zip.FullName -DestinationPath source -Force
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build EXE
+        run: |
+          dotnet publish source/HyperXAudioStudio/HyperXAudioStudio.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
+
+      - name: Upload EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: HyperX-Audio-Studio
+          path: source/HyperXAudioStudio/bin/Release/net8.0-windows/win-x64/publish/
