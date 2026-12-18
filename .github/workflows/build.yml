@@ -1,1 +1,40 @@
-$zip = Get-Item "./HyperXAudioStudio-v2.0-source.zip"
+
+name: Build HyperX Audio Studio v2
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract v2 source
+        shell: pwsh
+        run: |
+          $zip = Get-Item "./HyperXAudioStudio-v2.0-source.zip"
+          Expand-Archive -Path $zip.FullName -DestinationPath source -Force
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Publish EXE
+        shell: pwsh
+        run: |
+          dotnet publish source/HyperXAudioStudio/HyperXAudioStudio.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
+
+      - name: Upload EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: HyperXAudioStudio-v2
+          path: publish/
