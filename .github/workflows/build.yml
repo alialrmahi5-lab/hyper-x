@@ -14,27 +14,48 @@ jobs:
     runs-on: windows-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Extract v2 source
+      - name: Find and extract source ZIP
         shell: pwsh
         run: |
-          $zip = Get-Item "./HyperXAudioStudio-v2.0-source.zip"
-          Expand-Archive -Path $zip.FullName -DestinationPath source -Force
+          $zip = Get-ChildItem $env:GITHUB_WORKSPACE -Filter "*.zip" -File -Recurse |
+            Where-Object { $_.Name -match "v2.*source" } |
+            Select-Object -First 1
+
+          if (-not $zip) {
+            throw "V2 source ZIP was not found."
+          }
+
+          Write-Host "Found ZIP: $($zip.FullName)"
+
+          $src = "$env:RUNNER_TEMP\HyperXSource"
+          Expand-Archive -LiteralPath $zip.FullName -DestinationPath $src -Force
+
+          $project = Get-ChildItem $src -Filter "HyperXAudioStudio.csproj" -File -Recurse |
+            Select-Object -First 1
+
+          if (-not $project) {
+            throw "Project file was not found inside ZIP."
+          }
+
+          "PROJECT_PATH=$($project.FullName)" >> $env:GITHUB_ENV
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
 
-      - name: Publish EXE
+      - name: Build EXE
         shell: pwsh
         run: |
-          dotnet publish source/HyperXAudioStudio/HyperXAudioStudio.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
+          dotnet publish "$env:PROJECT_PATH" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload EXE
         uses: actions/upload-artifact@v4
         with:
-          name: HyperXAudioStudio-v2
+          name: HyperXAudioStudio-v2.0
           path: publish/
+          if-no-files-found: error
