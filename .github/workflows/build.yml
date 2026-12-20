@@ -21,7 +21,7 @@ jobs:
         shell: pwsh
         run: |
           $zip = Get-ChildItem $env:GITHUB_WORKSPACE -Filter "*.zip" -File -Recurse |
-            Where-Object { $_.Name -match "v2.*source" } |
+            Where-Object { $_.Name -eq "HyperXAudioStudio-v2.0.1-source.zip" } |
             Select-Object -First 1
 
           if (-not $zip) {
